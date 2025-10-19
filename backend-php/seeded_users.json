@@ -1,0 +1,42 @@
+[
+  {
+    "id": 1,
+    "username": "jean",
+    "email": "jean@example.com",
+    "password": "pass123",
+    "role": "user",
+    "notes": "Seeded user created by seeder.php"
+  },
+  {
+    "id": 2,
+    "username": "marie",
+    "email": "marie@example.com",
+    "password": "pass123",
+    "role": "user",
+    "notes": "Seeded user"
+  },
+  {
+    "id": 3,
+    "username": "ibrahim",
+    "email": "ibrahim@example.com",
+    "password": "pass123",
+    "role": "user",
+    "notes": "Seeded user"
+  },
+  {
+    "id": 4,
+    "username": "admin",
+    "email": "admin@centralbet.com",
+    "password": "pass123",
+    "role": "admin",
+    "notes": "Seeded admin"
+  },
+  {
+    "id": 5,
+    "username": "sophie",
+    "email": "sophie@example.com",
+    "password": "pass123",
+    "role": "user",
+    "notes": "Seeded user"
+  }
+]
