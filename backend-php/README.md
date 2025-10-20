@@ -113,6 +113,64 @@ php backend-php/db/seed.php
 ```
 
 This will truncate and insert mock users, accounts, sports, championships, teams, matches, match events, and a sample bet.
+## Casino (new)
+
+We added a simple slot game backed by the database with proper balance debits/credits and a spins ledger.
+
+### Database migration
+
+Apply the casino migration:
+
+```
+mysql -u root -p central_bet_africa < backend-php/db/migrations/003_casino.sql
+```
+
+It creates:
+- `casino_games`: games catalog (pre-seeded with `simple-3-reel`)
+- `casino_spins`: immutable ledger of spins and results
+
+### Endpoint
+
+Spin endpoint (Bearer token required):
+
+```
+POST /casino/slot_spin.php
+Authorization: Bearer <TOKEN>
+Content-Type: application/json
+
+{
+  "game_slug": "simple-3-reel",
+  "bet": 100
+}
+```
+
+Response:
+
+```
+{
+  "ok": true,
+  "result": {
+    "symbols": ["CHERRY","BELL","LEMON"],
+    "combo": "CHERRY-BELL-LEMON",
+    "multiplier": 0,
+    "bet": 100,
+    "payout": 0
+  },
+  "balance": 24900
+}
+```
+
+### Frontend wiring
+
+Set in project root `.env`:
+
+```
+VITE_USE_REAL_API=database
+VITE_BACKEND_URL=http://127.0.0.1:8000
+```
+
+Use the Slots page at `/casino/slots` to perform real spins when logged in; it calls the backend endpoint and updates balance.
+
 
 ## Seeded users (credentials)
 
