@@ -251,6 +251,17 @@ const mapApiMatchesToEventItems = (matches: unknown): EventItem[] => {
  * It will either return mocks (fast dev mode) or call real APIs via apiClient.
  */
 
+const backendBase = ((): string => {
+  try {
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const viteEnv = (import.meta as unknown as { env?: any })?.env;
+    const v = viteEnv?.VITE_BACKEND_URL as string | undefined;
+    return v && typeof v === "string" && v.length ? v : "http://127.0.0.1:8000";
+  } catch {
+    return "http://127.0.0.1:8000";
+  }
+})();
+
 export const getEvents = async (sport: "football" | "basketball" | "other") => {
   // mock mode
   if (DATA_SOURCE === "mock") return Promise.resolve(sampleEvents[sport]);
@@ -271,8 +282,7 @@ export const getEvents = async (sport: "football" | "basketball" | "other") => {
 
   // database mode -> local PHP API
   try {
-    const base = "http://127.0.0.1:8000";
-    const url = `${base}/matches/list.php?limit=50`;
+    const url = `${backendBase}/matches/list.php?limit=50`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const matches = await res.json();
@@ -311,8 +321,7 @@ export const getMatch = async (matchId: string) => {
 
   // database mode
   try {
-    const base = "http://127.0.0.1:8000";
-    const url = `${base}/matches/detail.php?id=${encodeURIComponent(matchId)}`;
+    const url = `${backendBase}/matches/detail.php?id=${encodeURIComponent(matchId)}`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const match = await res.json();
@@ -338,8 +347,7 @@ export const getPredictions = async () => {
     }
 
     // database mode -> reuse matches/list.php and map basic predictions
-    const base = "http://127.0.0.1:8000";
-    const url = `${base}/matches/list.php?limit=50`;
+    const url = `${backendBase}/matches/list.php?limit=50`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const matches = await res.json();
@@ -405,8 +413,7 @@ export const getLiveEvents = async () => {
 
   // database mode -> call local PHP endpoint with status=live
   try {
-    const base = "http://127.0.0.1:8000";
-    const url = `${base}/matches/list.php?status=live&limit=200`;
+    const url = `${backendBase}/matches/list.php?status=live&limit=200`;
     const res = await fetch(url);
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
     const matches = await res.json();
@@ -447,7 +454,7 @@ export const login = async (username: string, password: string) => {
   }
 
   try {
-    const res = await fetch("http://127.0.0.1:8000/auth/login.php", {
+    const res = await fetch(`${backendBase}/auth/login.php`, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ username, password }),
@@ -465,7 +472,7 @@ export const me = async (token: string) => {
   if (!USE_REAL_API)
     return Promise.resolve((mockUsers as Array<LocalMockUser>)[0]);
   try {
-    const res = await fetch("http://127.0.0.1:8000/auth/me.php", {
+    const res = await fetch(`${backendBase}/auth/me.php`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     const json = await res.json();
@@ -483,7 +490,7 @@ export const getBalance = async (token: string) => {
       balance: (mockUsers as Array<LocalMockUser>)[0]?.balance ?? 0,
     });
   try {
-    const res = await fetch("http://127.0.0.1:8000/account/balance.php", {
+    const res = await fetch(`${backendBase}/account/balance.php`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return { error: `HTTP ${res.status}` };
@@ -497,7 +504,7 @@ export const getBalance = async (token: string) => {
 export const getTransactions = async (token: string) => {
   if (!USE_REAL_API) return Promise.resolve([]);
   try {
-    const res = await fetch("http://127.0.0.1:8000/account/transactions.php", {
+    const res = await fetch(`${backendBase}/account/transactions.php`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return { error: `HTTP ${res.status}` };
@@ -522,7 +529,7 @@ export const placeBet = async (
     };
   }
   try {
-    const res = await fetch("http://127.0.0.1:8000/bets/place.php", {
+    const res = await fetch(`${backendBase}/bets/place.php`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
@@ -542,7 +549,7 @@ export const placeBet = async (
 export const getBetHistory = async (token: string) => {
   if (!USE_REAL_API) return Promise.resolve([]);
   try {
-    const res = await fetch("http://127.0.0.1:8000/bets/history.php", {
+    const res = await fetch(`${backendBase}/bets/history.php`, {
       headers: { Authorization: `Bearer ${token}` },
     });
     if (!res.ok) return { error: `HTTP ${res.status}` };
@@ -592,6 +599,43 @@ export const getAdminEvents = async () => {
   } catch (err) {
     console.error("Error fetching admin events, fallback to mocks", err);
     return mockEvents;
+  }
+};
+
+// --- Casino services ---
+export type SlotSpinResponse = {
+  ok?: boolean;
+  error?: string;
+  result?: {
+    symbols: string[];
+    combo: string;
+    multiplier: number;
+    bet: number;
+    payout: number;
+  };
+  balance?: number;
+};
+
+export const casinoSpin = async (
+  token: string,
+  gameSlug: string,
+  bet: number
+): Promise<SlotSpinResponse> => {
+  try {
+    const res = await fetch(`${backendBase}/casino/slot_spin.php`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+      body: JSON.stringify({ game_slug: gameSlug, bet }),
+    });
+    const json = (await res.json()) as SlotSpinResponse;
+    if (!res.ok) return { error: (json as any)?.error || `HTTP ${res.status}` };
+    return json;
+  } catch (err) {
+    console.error("casinoSpin error", err);
+    return { error: "network" };
   }
 };
 
